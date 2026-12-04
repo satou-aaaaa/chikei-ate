@@ -87,7 +87,7 @@
     out.push(`${m.e.toLocaleString("ja-JP")}m・${prefStr(m)}（${REGIONS[m.r]}）`);
     if (m.alt) out.push(`別の名前は「${m.alt}」。`);
     if (m.peak) out.push(`いちばん高い峰は${m.peak}（${m.peakY}）。`);
-    out.push(`国土地理院の1003山のうち、高さ${m.rank}番目。`);
+    out.push(`国土地理院の1003山のうち、高いほうから${m.rank}番目。`);
     out.push(`高さは${KIND_SAY[m.kind]}の値。`);
     return out;
   }

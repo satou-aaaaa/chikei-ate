@@ -8,6 +8,7 @@ import { createRequire } from "node:module";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import { checkTransfer } from "./transfer-check.mjs";
 import { checkSwStall } from "./sw-check.mjs";
 import { checkDepth } from "./depth-check.mjs";
@@ -64,6 +65,16 @@ const MAP = globalThis.CHIKEI_MAP;
     seen.add(P.opts.slice().sort().join());
   }
   check(`問題：全部の山×3つの難しさ×2（${n}問）で、▲4つ・ほかの3つは別の都道府県・別の名前・地図の上で重ならない・同じ種で同じ問題`, bad.length === 0 && n === G.IDS.length * 6, bad.slice(0, 5).join(" / "));
+  { // 2026-12-25 から：答えが4つの▲のまん中になりすぎない（近くから選ぶと、ふつう・むずかしいで答えの49%が重心にいちばん近い▲で、地図を読まずに当たった。2026-12-22）。
+    // 「まん中度」＝4つの重心から近い順での答えの順番（0＝いちばんまん中）。でたらめなら各25%
+    const cnt = { 0: [0, 0, 0, 0], 1: [0, 0, 0, 0], 2: [0, 0, 0, 0] }; let tot = 0;
+    for (const lv of [0, 1, 2]) for (const id of G.IDS.slice(0, 600)) { const P = G.make(`${lv}:${id}|mid${id}`); cnt[lv][G.centerRank(G.BY[P.ans], P.opts.map((x) => G.BY[x]))]++; tot++; }
+    const pct = (lv, r) => cnt[lv][r] / 600;
+    check("答えが4つの▲のまん中になりすぎない（重心にいちばん近い答えが、どの難しさも33%以下。直す前はふつう47%・むずかしい50%）", [0, 1, 2].every((lv) => pct(lv, 0) <= 0.33), [0, 1, 2].map((lv) => cnt[lv].map((c) => Math.round(c / 6)).join("/")).join(" "));
+    check("答えがいちばん外にある▲も多すぎない（どの難しさも40%以下。まん中を避けた分が外に寄りすぎない）", [0, 1, 2].every((lv) => pct(lv, 3) <= 0.4));
+    const out = []; for (let i = 0; i < 48; i++) { const d = new Date(Date.parse(G.EPOCH) + i * 864e5).toISOString().slice(0, 10); for (const t of [...G.dailyTags(d), ...G.hardTags(d)]) out.push(G.make(t)); }
+    check("過去の日の問題が変わらない（2026-11-07 から 12-24 までの今日の5問・上級384問を、直す前の中身の控えと比べる）", createHash("sha1").update(JSON.stringify(out)).digest("hex") === "bb3bec5782f4e3d4994f859650be69f1ead9e622" && G.V3DAY === "2026-12-25");
+  }
   check("問題を作るのは速い（6000問で5秒以内）", Date.now() - t0 < 5000, `${Date.now() - t0}ms`);
   // ふつう：となりの都道府県の山（近いところどうし）。やさしいより近い
   let near = 0, far = 0;

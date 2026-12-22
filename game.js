@@ -32,15 +32,22 @@
     return true;
   }
   // 問題：tag は「難しさ:索引番号|種」。種が同じなら同じ問題
-  function make(tag) {
-    const [head] = tag.split("|"), [lvS, idS] = head.split(":"), lv = +lvS, ans = BY[+idS];
-    if (!ans || !(lv >= 0 && lv <= 2)) throw new Error("知らない問題: " + tag);
-    const R = rng(seedOf(tag));
+  // 4つの▲の「まん中」度：4つの重心から近い順（0＝いちばん近い）での、答えの順番
+  function centerRank(ans, ms) {
+    const cx = ms.reduce((a, m) => a + m.x, 0) / ms.length, cy = ms.reduce((a, m) => a + m.y, 0) / ms.length, d = (m) => Math.hypot(m.x - cx, m.y - cy);
+    return ms.filter((m) => m !== ans && d(m) < d(ans)).length;
+  }
+  // 2026-12-25 から：まちがいの3つを、答えが4つの▲のまん中になりすぎないように選ぶ。
+  // それまでの日（今日の5問・上級の種 d日付・h日付）は、足す前のまま
+  const V3DAY = "2026-12-25";
+  const centered = (tag) => { const m = /^[dh](\d{4}-\d{2}-\d{2})/.exec(tag.split("|")[1] || ""); return !(m && m[1] < V3DAY); };
+  function pickOthers(lv, ans, R, memo) {
+    const poolOf = (key, f) => memo[key] || (memo[key] = M.filter(f)); // 同じ問題の選び直しで、候補の表を作り直さない（shuffled は元の表を写して混ぜる）
     const ok = (m, picked) => m.id !== ans.id && m.name !== ans.name && !share(m, ans) && picked.every((q) => !share(q, m) && q.name !== m.name);
     let pick = null;
     if (lv === 0) {
       // やさしい：ほかの3つは別の地方から（地方も都道府県も重ねない）
-      const pool = shuffled(M.filter((m) => m.r !== ans.r && km(m, ans) >= 250), R);
+      const pool = shuffled(poolOf("a", (m) => m.r !== ans.r && km(m, ans) >= 250), R);
       for (let t = 0; t < 40 && !pick; t++) {
         const got = [];
         for (const m of pool.slice(t * 7)) { if (got.length === 3) break; if (ok(m, got) && got.every((q) => q.r !== m.r) && spread([ans, ...got, m])) got.push(m); }
@@ -49,13 +56,27 @@
     } else {
       // ふつう・むずかしい：となりの都道府県の山（近いものから広げる）
       for (const rad of [160, 250, 400, 650, 1000, 3000]) {
-        const pool = shuffled(M.filter((m) => { const d = km(m, ans); return d >= 15 && d <= rad; }), R);
+        const pool = shuffled(poolOf("r" + rad, (m) => { const d = km(m, ans); return d >= 15 && d <= rad; }), R);
         const got = [];
         for (const m of pool) { if (got.length === 3) break; if (ok(m, got) && spread([ans, ...got, m])) got.push(m); }
         if (got.length === 3) { pick = got; break; }
       }
     }
+    return pick;
+  }
+  // 問題：tag は「難しさ:索引番号|種」。種が同じなら同じ問題
+  function make(tag) {
+    const [head] = tag.split("|"), [lvS, idS] = head.split(":"), lv = +lvS, ans = BY[+idS];
+    if (!ans || !(lv >= 0 && lv <= 2)) throw new Error("知らない問題: " + tag);
+    const R = rng(seedOf(tag));
+    const memo = {};
+    let pick = pickOthers(lv, ans, R, memo);
     if (!pick) throw new Error("ほかの3つを選べない: " + tag);
+    if (centered(tag)) {
+      // 近くから選ぶと答えが4つのまん中になりやすい（ふつう・むずかしいで答えの49%。でたらめなら25%）ので、「まん中度」の順番が4通りに同じ割合で散るまで選び直す
+      const want = Math.floor(rng(seedOf(tag + "#c"))() * 4);
+      if (centerRank(ans, [ans, ...pick]) !== want) for (let a = 1; a <= 60; a++) { const p = pickOthers(lv, ans, rng(seedOf(tag + "#" + a)), memo); if (p && centerRank(ans, [ans, ...p]) === want) { pick = p; break; } }
+    }
     const opts = shuffled([ans, ...pick].map((m) => m.id), R);
     return { tag, lv, ans: ans.id, opts, labels: lv < 2 };
   }
@@ -91,7 +112,7 @@
     out.push(`高さは${KIND_SAY[m.kind]}の値。`);
     return out;
   }
-  const API = { M, BY, IDS, PREFS, REGIONS, LV, KIND, KIND_SAY, regionOf, seedOf, rng, shuffled, km, prefStr, make, dailyTags, hardTags, dayIdx, EPOCH, facts, spread };
+  const API = { M, BY, IDS, PREFS, REGIONS, LV, KIND, KIND_SAY, regionOf, seedOf, rng, shuffled, km, prefStr, make, dailyTags, hardTags, dayIdx, EPOCH, facts, spread, centerRank, V3DAY };
   if (typeof module === "object" && module.exports) module.exports = API;
   root.CHIKEI = API;
 })(typeof window !== "undefined" ? window : globalThis);

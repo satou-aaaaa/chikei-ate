@@ -157,7 +157,8 @@ async function newPage(w = 390, ctx) {
   await p.goto(url); await p.waitForTimeout(200);
   return p;
 }
-const shift = (c) => c.addInitScript((ms) => { const n = Date.now; Date.now = () => n() + ms; }, SHIFT * 864e5);
+// 時計を、ずらした今日（TODAY）の昼に止める。0時をまたぐ実行でも、検査の「今日」とページの「今日」がずれない（shared-workflows incidents/2026-12-01-qa-midnight-crossing.md）
+const shift = (c) => c.clock.setFixedTime(new Date(TODAY + "T03:00:00Z"));
 const closeHow = async (p) => { await firstClose(p); };
 const ansIdx = (p) => p.evaluate(() => { const c = __ca.cur(); return c.P.opts.indexOf(c.P.ans); });
 const wrongIdx = (p) => p.evaluate(() => { const c = __ca.cur(); return c.P.opts.findIndex((o) => o !== c.P.ans && !c.wrong.includes(o) && !document.querySelector(`.ch[data-j="${c.P.opts.indexOf(o)}"]`).disabled); });

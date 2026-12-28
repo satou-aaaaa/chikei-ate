@@ -81,7 +81,7 @@
     return { tag, lv, ans: ans.id, opts, labels: lv < 2 };
   }
 
-  // 今日の5問（やさしい2・ふつう2・むずかしい1）は、全部の山を種で並べた順に1日5山ずつ出す（1周するまで同じ山は出さない）。
+  // 今日の5問（やさしい2・ふつう2・むずかしい1。2027-01-04 からふつう1・むずかしい2）は、全部の山を種で並べた順に1日5山ずつ出す（1周するまで同じ山は出さない）。
   // 次の周は、前の周の終わり200山を後ろへ回して、周の変わり目でも同じ山がすぐ戻らないようにする。上級（むずかしい3）は別の並びから、今日の5問と重ねない
   const EPOCH = "2026-11-07";
   const dayIdx = (k) => Math.max(0, Math.round((Date.parse(k) - Date.parse(EPOCH)) / 864e5));
@@ -93,8 +93,11 @@
     return (CYC[key] = a);
   }
   const nth = (name, idx) => cycle(name, Math.floor(idx / IDS.length))[idx % IDS.length];
-  const LVS = [0, 0, 1, 1, 2];
-  function dayIds(k) { const i = dayIdx(k); return LVS.map((lv, j) => [lv, nth("day", i * 5 + j)]); }
+  // 2027-01-04 から：今日の5問の4問目を、ふつう→むずかしいに（やさしい2・ふつう1・むずかしい2）。
+  // やさしい・ふつうは地図に県の名前が出て、出ている県名を探すだけで当たる。名前のない地図の問題を1問増やす。それまでの日は変えない
+  const V4DAY = "2027-01-04";
+  const LVS = [0, 0, 1, 1, 2], LVS4 = [0, 0, 1, 2, 2];
+  function dayIds(k) { const i = dayIdx(k); return (k >= V4DAY ? LVS4 : LVS).map((lv, j) => [lv, nth("day", i * 5 + j)]); }
   const dailyTags = (k) => dayIds(k).map(([lv, id]) => `${lv}:${id}|d${k}`);
   function hardTags(k) {
     const used = dayIds(k).map((o) => o[1]), i = dayIdx(k), out = [];
@@ -112,7 +115,7 @@
     out.push(`高さは${KIND_SAY[m.kind]}の値。`);
     return out;
   }
-  const API = { M, BY, IDS, PREFS, REGIONS, LV, KIND, KIND_SAY, regionOf, seedOf, rng, shuffled, km, prefStr, make, dailyTags, hardTags, dayIdx, EPOCH, facts, spread, centerRank, V3DAY };
+  const API = { M, BY, IDS, PREFS, REGIONS, LV, KIND, KIND_SAY, regionOf, seedOf, rng, shuffled, km, prefStr, make, dailyTags, hardTags, dayIdx, EPOCH, facts, spread, centerRank, V3DAY, V4DAY };
   if (typeof module === "object" && module.exports) module.exports = API;
   root.CHIKEI = API;
 })(typeof window !== "undefined" ? window : globalThis);

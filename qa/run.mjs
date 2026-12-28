@@ -90,13 +90,17 @@ const MAP = globalThis.CHIKEI_MAP;
   for (let i = 0; i < 365 * 3; i++) {
     const d = new Date(Date.parse(G.EPOCH) + i * 864e5).toISOString().slice(0, 10), dl = G.dailyTags(d), hl = G.hardTags(d);
     const di = dl.map((t) => +t.split("|")[0].split(":")[1]), hi = hl.map((t) => +t.split("|")[0].split(":")[1]);
-    if (dl.length !== 5 || new Set(di).size !== 5 || dl.map((t) => t[0]).join() !== "0,0,1,1,2") bad.push(d + " 今日");
+    if (dl.length !== 5 || new Set(di).size !== 5 || dl.map((t) => t[0]).join() !== (d >= G.V4DAY ? "0,0,1,2,2" : "0,0,1,1,2")) bad.push(d + " 今日");
     if (hl.length !== 3 || new Set(hi).size !== 3 || hl.some((t) => t[0] !== "2") || hi.some((x) => di.includes(x))) bad.push(d + " 上級");
     if (JSON.stringify(dl) !== JSON.stringify(G.dailyTags(d))) bad.push(d + " 同じにならない");
     for (const t of [...dl, ...hl]) G.make(t);
     for (const x of di) { if (last[x] != null) gap = Math.min(gap, i - last[x]); last[x] = i; used.add(x); }
   }
-  check("今日の5問（やさしい2・ふつう2・むずかしい1、同じ山は出さない）と上級（むずかしい3・今日の5問と別）を3年分作れる", bad.length === 0, bad.slice(0, 5).join(","));
+  check("今日の5問（やさしい2・ふつう2・むずかしい1。01-04 からふつう1・むずかしい2。同じ山は出さない）と上級（むずかしい3・今日の5問と別）を3年分作れる", bad.length === 0, bad.slice(0, 5).join(","));
+  { // 2027-01-04 から：今日の5問の4問目がむずかしい（名前のない地図）。それまでの日は変わらない（上の「過去の日の問題が変わらない」の控えも通る）
+    const lvs = (d) => G.dailyTags(d).map((t) => G.make(t).lv).join("");
+    check("今日の5問：2027-01-03 までは やさしい2・ふつう2・むずかしい1、01-04 から やさしい2・ふつう1・むずかしい2（名前のない地図が2問）", lvs("2027-01-03") === "00112" && lvs("2027-01-04") === "00122" && lvs("2027-03-01") === "00122", lvs("2027-01-03") + " " + lvs("2027-01-04"));
+  }
   check("3年のうちにほとんどの山が出る・同じ山が今日の5問にすぐ戻らない（30日以上あく）", used.size > G.M.length * 0.9 && gap >= 30, `${used.size}山・いちばん短い間 ${gap}日`);
 }
 {
